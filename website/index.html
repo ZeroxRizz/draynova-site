@@ -234,7 +234,7 @@ function renderList() {
   if (!items.length) { list.append(el("div", "empty", filter === "collab" ? "The first collaboration releases on " + SITE.upcomingCollab + "." : "Nothing here yet.")); return; }
   items.forEach(t => {
     const row = el("article", "row");
-    const info = el("div"); info.append(el("h3", null, t.title), el("p", "meta", t.year + (t.with ? " · with " + t.with : "")));
+    const info = el("div"); info.append(el("h3", null, t.title)); if (t.with) info.append(el("p", "meta", "with " + t.with));
     const acts = el("div", "acts");
     if (safe(t.spotify)) acts.append(link("pill solid", "Play on Spotify", t.spotify));
     if (safe(t.youtube)) acts.append(link("pill solid", "Watch on YouTube", t.youtube));
