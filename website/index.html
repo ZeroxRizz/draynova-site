@@ -183,10 +183,13 @@ const TRACKS = [
 /* Collaborations: add entries like
    { artist: "Name", photo: "data:image/jpeg;base64,...", title: "Track", year: 2026, spotify: "", youtube: "" } */
 const COLLABS = [];
+/* Titles to hide from the Music list (Collaborations section and the total still count them). */
+const HIDE = ["FUNK VÉ PRÁ"];
 /* ===== END EDIT BLOCK ===== */
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const norm = x => (x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const safe = u => typeof u === "string" && u.startsWith("https://");
 const link = (cls, text, href) => { const a = el("a", cls, text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
 
@@ -197,7 +200,7 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function allTracks() {
   const t = [...TRACKS, ...COLLABS.map(c => ({ title: c.title, year: c.year, spotify: c.spotify, youtube: c.youtube, with: c.artist }))].map(x => ({ ...x }));
   (live?.spotify?.releases || []).forEach(r => {
-    const m = t.find(x => x.title.toLowerCase() === r.title.toLowerCase());
+    const m = t.find(x => norm(x.title) === norm(r.title));
     const w = (r.with || []).join(", ");
     if (m) { m.spotify = r.url; m.cover = r.cover; if (w) m.with = w; }
     else t.push({ title: r.title, year: r.year, spotify: r.url, cover: r.cover, with: w });
@@ -233,7 +236,9 @@ function renderStats() {
 
 function renderList() {
   const list = $("list"); list.replaceChildren();
-  const items = allTracks().filter(t => filter === "all" || (filter === "collab" ? t.with : t[filter]));
+  const items = allTracks()
+    .filter(t => filter === "all" || (filter === "collab" ? t.with : t[filter]))
+    .filter(t => filter === "collab" || !HIDE.some(h => norm(h) === norm(t.title)));
   if (!items.length) { list.append(el("div", "empty", filter === "collab" ? (SITE.upcomingCollab ? "The first collaboration releases on " + SITE.upcomingCollab + "." : "No collaborations yet.") : "Nothing here yet.")); return; }
   items.forEach(t => {
     const row = el("article", "row"), cover = el("div", "cover");
