@@ -57,7 +57,7 @@ h2{font:800 clamp(2.2rem,6vw,3.6rem)/1.05 var(--display);letter-spacing:-.03em;m
 .tab{font:inherit;font-weight:700;font-size:1.05rem;background:none;color:var(--muted);border:2px solid var(--line);padding:.6rem 1.4rem;border-radius:999px;cursor:pointer}
 .tab[aria-pressed="true"]{background:#fff;color:#000;border-color:#fff}
 .list{display:grid;gap:1rem}
-.row{display:grid;grid-template-columns:1fr auto;gap:1.25rem;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1rem 1.25rem 1rem 1rem;transition:border-color .2s}
+.row{display:grid;grid-template-columns:84px 1fr auto;gap:1.25rem;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1rem 1.25rem 1rem 1rem;transition:border-color .2s}
 .row:hover{border-color:#fff}
 .cover{width:84px;height:84px;border-radius:14px;display:grid;place-items:center;font:800 1.9rem var(--display);color:#000;
   background:linear-gradient(135deg,#fff,#8a8a90 55%,#e8e8ea)}
@@ -73,6 +73,8 @@ h2{font:800 clamp(2.2rem,6vw,3.6rem)/1.05 var(--display);letter-spacing:-.03em;m
 
 /* collabs */
 .collabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1.25rem}
+.total{display:inline-flex;align-items:baseline;gap:.7rem;margin:0 0 2rem;padding:.7rem 1.5rem;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);font-size:1.1rem}
+.total strong{font:800 1.7rem/1 var(--display);color:#fff}
 .collab{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:2rem 1.5rem;text-align:center}
 .avatar{width:132px;height:132px;border-radius:50%;margin:0 auto 1.25rem;object-fit:cover;border:3px solid #fff;box-shadow:0 0 36px rgba(255,255,255,.2)}
 .avatar.ph{display:grid;place-items:center;font:800 3rem var(--display);color:#fff;background:#141416;border-style:dashed;box-shadow:none}
@@ -89,7 +91,7 @@ footer a{text-decoration:none;margin-left:1.25rem}footer a:hover{color:#fff}
 @media (max-width:760px){
   section{padding:3.5rem 0}
   .about{grid-template-columns:1fr;gap:1rem}
-  .row{grid-template-columns:1fr}
+  .row{grid-template-columns:68px 1fr}
   .cover{width:68px;height:68px;font-size:1.5rem}
   .row h3{font-size:1.2rem}
   .acts{grid-column:1/-1;justify-content:flex-start}
@@ -139,6 +141,7 @@ footer a{text-decoration:none;margin-left:1.25rem}footer a:hover{color:#fff}
     <div class="wrap">
       <h2>Collaborations</h2>
       <p class="sub">The artists Draynova creates with.</p>
+      <div class="total" id="collabTotal"></div>
       <div class="collabs" id="collabGrid"></div>
     </div>
   </section>
@@ -167,7 +170,7 @@ const SITE = {
     "Draynova is an independent music artist who started his music career in 2025 and creates viral Brazilian music and phonk and funk.",
     "This is Draynova’s official website where you will get updates of all his music videos on Spotify and YouTube."
   ],
-  upcomingCollab: "December 4"
+  upcomingCollab: ""   /* e.g. "January 10, 2027" to show a release date, or leave empty */
 };
 const TRACKS = [
   { title: "Chaos", year: 2025, youtube: "https://youtu.be/YObLA8i2WH4" },
@@ -231,14 +234,15 @@ function renderStats() {
 function renderList() {
   const list = $("list"); list.replaceChildren();
   const items = allTracks().filter(t => filter === "all" || (filter === "collab" ? t.with : t[filter]));
-  if (!items.length) { list.append(el("div", "empty", filter === "collab" ? "The first collaboration releases on " + SITE.upcomingCollab + "." : "Nothing here yet.")); return; }
+  if (!items.length) { list.append(el("div", "empty", filter === "collab" ? (SITE.upcomingCollab ? "The first collaboration releases on " + SITE.upcomingCollab + "." : "No collaborations yet.") : "Nothing here yet.")); return; }
   items.forEach(t => {
-    const row = el("article", "row");
-    const info = el("div"); info.append(el("h3", null, t.title)); if (t.with) info.append(el("p", "meta", "with " + t.with));
+    const row = el("article", "row"), cover = el("div", "cover");
+    if (safe(t.cover)) { const i = el("img"); i.src = t.cover; i.alt = ""; cover.append(i); } else cover.textContent = t.title.charAt(0);
+    const info = el("div"); info.append(el("h3", null, t.title), el("p", "meta", t.year + (t.with ? " · with " + t.with : "")));
     const acts = el("div", "acts");
     if (safe(t.spotify)) acts.append(link("pill solid", "Play on Spotify", t.spotify));
     if (safe(t.youtube)) acts.append(link("pill solid", "Watch on YouTube", t.youtube));
-    row.append(info, acts); list.append(row);
+    row.append(cover, info, acts); list.append(row);
   });
 }
 
@@ -246,20 +250,23 @@ function renderCollabs() {
   const grid = $("collabGrid"); grid.replaceChildren();
   const cs = collabList();
   if (!cs.length) {
-    const card = el("div", "collab");
-    card.append(el("div", "avatar ph", "?"), el("h3", null, "To be announced"), el("p", null, "First collaboration"), el("span", "when", "Releases " + SITE.upcomingCollab));
-    grid.append(card); return;
+    const e = el("div", "empty", SITE.upcomingCollab ? "First collaboration releases on " + SITE.upcomingCollab + "." : "Collaborations coming soon.");
+    e.style.gridColumn = "1 / -1"; grid.append(e); return;
   }
   cs.forEach(c => {
     const card = el("div", "collab");
-    if (safe(c.photo) || (c.photo || "").startsWith("data:image/")) { const i = el("img", "avatar"); i.src = c.photo; i.alt = c.artist; card.append(i); }
-    else card.append(el("div", "avatar ph", c.artist.charAt(0)));
     const h = el("h3"); h.append(safe(c.url) ? link("", c.artist, c.url) : c.artist);
-    card.append(h, el("p", null, c.title || "")); grid.append(card);
+    card.append(h);
+    if (c.title) card.append(el("p", null, c.title));
+    grid.append(card);
   });
 }
 
-function refresh() { renderStats(); renderList(); renderCollabs(); }
+function renderTotal() {
+  const n = allTracks().filter(t => t.with).length;   /* every release that has another artist on it */
+  $("collabTotal").replaceChildren(el("span", null, "Total collabs:"), el("strong", null, String(n)));
+}
+function refresh() { renderStats(); renderList(); renderCollabs(); renderTotal(); }
 
 async function load() {
   try {
