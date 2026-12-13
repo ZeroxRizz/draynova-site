@@ -32,16 +32,32 @@ module.exports = async (req, res) => {
     const tok = await tr.json();
     if (!tr.ok || !tok.access_token) throw new Error(`Spotify token HTTP ${tr.status}: ${tok.error_description || tok.error || "no token"} (check Client ID/Secret; redeploy after changing env vars)`);
 
-    // Up to 3 pages (150 releases)
-    const items = [];
-    for (let offset = 0; offset < 150; offset += 50) {
-      const q = `artists/${ARTIST}/albums?include_groups=album,single,appears_on&limit=50&offset=${offset}` + (MARKET ? `&market=${MARKET}` : "");
-      const r = await fetch("https://api.spotify.com/v1/" + q, { headers: { Authorization: "Bearer " + tok.access_token } });
+    const get = async url => {
+      const r = await fetch(url, { headers: { Authorization: "Bearer " + tok.access_token } });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(`Spotify albums HTTP ${r.status}: ${j?.error?.message || "unknown"} (artist id ${ARTIST})`);
-      const page = j.items || [];
-      items.push(...page);
-      if (page.length < 50) break;
+      return { ok: r.ok, status: r.status, j };
+    };
+
+    // Spotify keeps lowering the max "limit". Try big -> small until one is accepted.
+    const base = `https://api.spotify.com/v1/artists/${ARTIST}/albums?include_groups=album,single,appears_on` + (MARKET ? `&market=${MARKET}` : "");
+    let first = null, usedLimit = 0, lastErr = "";
+    for (const l of [50, 20, 10, 5]) {
+      const r = await get(`${base}&limit=${l}`);
+      if (r.ok) { first = r; usedLimit = l; break; }
+      lastErr = `HTTP ${r.status}: ${r.j?.error?.message || "unknown"}`;
+      if (r.status !== 400) break; // only retry on "invalid limit" style errors
+    }
+    if (!first) throw new Error(`Spotify albums ${lastErr} (artist id ${ARTIST})`);
+    out.debug.spotifyLimitUsed = usedLimit;
+
+    // Follow Spotify's own "next" links (max 15 pages)
+    const items = [...(first.j.items || [])];
+    let next = first.j.next, pages = 1;
+    while (next && pages < 15) {
+      const r = await get(next);
+      if (!r.ok) { out.errors.spotifyPaging = `Page ${pages + 1} failed: HTTP ${r.status}`; break; }
+      items.push(...(r.j.items || []));
+      next = r.j.next; pages++;
     }
     out.debug.spotifyItemsFromApi = items.length;
 
